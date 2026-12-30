@@ -1,5 +1,5 @@
 // SignalCraft COMPANY CENTRAL HUB - ALL IN ONE - v4.0 - PART 1/2 - NO ERROR!
-// Malik: Zakir Hussain - jsakir21@gmail.com
+// Malik: Zakir Hussain - jszakir21@gmail.com
 // Dorja: 1 ta - Janala: 0 ta - Shudhu Malik!
 // Sob Website + Sob Tools + Vobissoter Sob Kichu - Ek File e!
 
@@ -16,7 +16,7 @@ const PORT = process.env.PORT || 3000;
 const START_TIME = Date.now();
 
 // 1. MALIK CONFIG
-const OWNER_EMAIL = "jsakir21@gmail.com";
+const OWNER_EMAIL = "jszakir21@gmail.com";
 const ADMIN_KEY = "SignalCraft-Ostad-2026-Secret-Key";
 const COMPANY = "SignalCraft";
 const OWNER_NAME = "Zakir Hussain";
