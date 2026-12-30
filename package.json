@@ -1,0 +1,13 @@
+{
+  "name": "signalcraft-company-central-hub",
+  "version": "3.0.0",
+  "description": "SignalCraft Company Central Hub - Sob Kichu Ek File e - 1 Dorja 0 Janala - Owner jsakir21@gmail.com",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5",
+    "helmet": "^7.0.0"
+  },
+  "engines": { "node": "18" }
+}
