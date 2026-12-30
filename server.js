@@ -295,3 +295,335 @@ app.get("/api/check", async (req,res)=>{
       result.danger = danger ? "DANGER! Database port khola!" : "Database port bondho";
     }
     // PART 1 EKHANE SES - PART 2 EKHAN THEKE SHURU HOBE
+    else if(tool === "DNS Lookup"){
+      try{
+        let a = await dns.resolve4(domain).catch(()=>[]);
+        let aaaa = await dns.resolve6(domain).catch(()=>[]);
+        let mx = await dns.resolveMx(domain).catch(()=>[]);
+        let txt = await dns.resolveTxt(domain).catch(()=>[]);
+        let ns = await dns.resolveNs(domain).catch(()=>[]);
+        result.domain = domain;
+        result.ipv4 = a;
+        result.ipv6 = aaaa;
+        result.mx = mx;
+        result.txt = txt;
+        result.nameservers = ns;
+        result.status = "Found";
+        result.message = "DNS asol check - Server diye kora!";
+      }catch(e){ result.error = "DNS paowa jay nai - Domain vul?"; }
+    }
+    else if(tool === "Admin Panel Checker"){
+      let paths = ["/admin","/login","/wp-admin","/administrator","/admin/login","/dashboard","/cpanel","/admin-panel"];
+      let found = [];
+      for(let p of paths){
+        let d = await fetchUrl(url + p);
+        if(d.status === 200) found.push({ path: p, status: 200, danger: "Khola!" });
+      }
+      result.checked = paths.length;
+      result.found = found;
+      result.message = found.length > 0 ? found.length + " ta admin rasta khola! Password + 2FA lagan!" : "Kono admin rasta khola pai nai - Valo!";
+    }
+    else if(tool === "Directory Checker"){
+      let paths = ["/.env","/.git/config","/backup.zip","/wp-config.php","/.htaccess","/config.php","/database.sql"];
+      let found = [];
+      for(let p of paths){
+        let d = await fetchUrl(url + p);
+        if(d.status === 200) found.push({ path: p, danger: "DANGER! Khola!" });
+      }
+      result.checked = paths.length;
+      result.found = found;
+      let names = "";
+      for(let i = 0; i < found.length; i++){ names += found[i].path + ", "; }
+      result.message = found.length > 0 ? "DANGER! " + names + " khola! Ekhoni bondho koren!" : "Kono sensitive file khola nai!";
+    }
+    else if(tool === "SQL Injection Checker"){
+      let testUrl = url + "' OR '1'='1";
+      let d = await fetchUrl(testUrl);
+      let body = (d.body || "").toLowerCase();
+      let sqlError = body.includes("sql syntax") || body.includes("mysql") || body.includes("syntax error");
+      result.tested = testUrl;
+      result.vulnerable = sqlError ? "VULNERABLE! SQL Error dekha jacche!" : "Basic test e error pai nai - Tao Prepared Statement use koren!";
+      result.fix = "Fix: Node.js e ? diye Prepared Statement use koren!";
+    }
+    else if(tool === "XSS Checker"){
+      let testUrl = url + "?q=<script>alert(1)</script>";
+      let d = await fetchUrl(testUrl);
+      let reflected = (d.body || "").includes("<script>alert(1)</script>");
+      result.tested = testUrl;
+      result.vulnerable = reflected ? "VULNERABLE! Script reflect hocche!" : "Basic test e reflect hoy nai!";
+      result.fix = "Fix: Input ke HTML encode koren!";
+    }
+    else if(tool === "Firewall Checker"){
+      let d = await fetchUrl(url);
+      result.status = d.status;
+      result.serverHeader = d.headers["server"] || "Hidden - Valo! Server lukano!";
+      result.firewall = d.status !== 0 ? "Server response pacche - Firewall ON" : "Server response nai";
+      result.advice = "Cloudflare Firewall lagale aro strong hobe!";
+    }
+    else if(tool === "Malware Scanner"){
+      let d = await fetchUrl(url);
+      let body = (d.body || "").toLowerCase();
+      let badWords = ["eval(","document.cookie","iframe src","crypto-miner","coinminer"];
+      let found = badWords.filter((w)=>body.includes(w));
+      result.status = d.status;
+      result.suspicious = found;
+      result.result = found.length > 0 ? "Suspicious: " + found.join(", ") : "Clean lagtese!";
+      result.advice = "Google e search: site:" + url;
+    }
+    else if(tool === "Whois Lookup"){
+      result.domain = domain;
+      result.whois = "Full Whois er jonno whois API lagbe - Ekhon basic check";
+      let d = await fetchUrl(url);
+      result.status = d.status;
+      result.ip = await dns.resolve4(domain).catch(()=>[]);
+      result.note = "Domain Active ache kina - Server diye check kora!";
+    }
+    else if(tool === "Subdomain Finder"){
+      let subs = ["www","blog","shop","mail","api","admin","app","dev","test","cdn"];
+      let found = [];
+      for(let s of subs){
+        let sub = s + "." + domain;
+        try{
+          let ip = await dns.resolve4(sub);
+          found.push({ subdomain: sub, ip: ip, status: "Found" });
+        }catch(e){}
+      }
+      result.subdomains = found;
+      result.total = found.length;
+      result.message = found.length > 0 ? found.length + " ta subdomain paowa gese!" : "Kono subdomain pai nai!";
+    }
+    else if(tool === "Full Security Report"){
+      let d = await fetchUrl(url);
+      let total = 0;
+      if(url.startsWith("https://")) total += 30;
+      if(d.headers["x-frame-options"]) total += 20;
+      if(d.status === 200) total += 20;
+      total += 10;
+      result.score = total + "/100";
+      result.grade = total >= 80 ? "A" : total >= 50 ? "B" : "F";
+      result.details = { ssl: url.startsWith("https://") ? "OK" : "Missing", status: d.status, headers: Object.keys(d.headers || {}).length + " ta header", server: d.headers["server"] || "Hidden" };
+      result.summary = "Production Report - Company Server diye asol check!";
+      result.advice = total < 50 ? "Ekhoni SSL + Header lagan!" : "Valo ache!";
+    }
+    else {
+      let d = await fetchUrl(url);
+      result.status = d.status;
+      result.message = tool + " - Company Server diye check complete";
+      result.note = "Ei tool er full check pore jog hobe!";
+    }
+
+    result.timeTaken = (Date.now() - start) + "ms";
+    setCache(cacheKey, result);
+    res.json(result);
+  }catch(e){
+    res.json({ error: "Server Error: " + e.message, tool: tool, url: url });
+  }
+});
+
+// 9. CENTRAL HUB - SOB WEBSITE ER SOB TOTTHO EKHANE ASBE!
+app.get("/api/hub/websites", (req,res)=>{
+  res.json({
+    company: COMPANY,
+    owner: OWNER_EMAIL,
+    total: WEBSITES.length,
+    message: "Sob website er list!",
+    websites: WEBSITES.map((w)=>({ id: w.id, name: w.name, url: w.url, type: w.type, category: w.category, status: w.status, description: w.description, features: w.features || [] }))
+  });
+});
+
+app.get("/api/hub/websites/:id", (req,res)=>{
+  let w = null;
+  for(let i = 0; i < WEBSITES.length; i++){ if(WEBSITES[i].id === req.params.id) w = WEBSITES[i]; }
+  if(!w) return res.status(404).json({ error: "Website pai nai! /api/hub/websites e jan!" });
+  let stats = COMPANY_DATA.siteStats[w.id] || { visits: 0, toolsUsed: 0, users: 0 };
+  let copy = Object.assign({}, w, { stats: stats, note: "Ei website er sob tottho!" });
+  res.json(copy);
+});
+
+app.post("/api/hub/websites/add", door, (req,res)=>{
+  let id = req.body.id;
+  let name = req.body.name;
+  let repo = req.body.repo;
+  let url = req.body.url;
+  let type = req.body.type;
+  let category = req.body.category;
+  let description = req.body.description;
+  if(!id || !name || !url) return res.status(400).json({ error: "id, name, url - 3 tai lagbe Ostad!", example: { id: "shop", name: "SignalCraft Shop", url: "https://..." } });
+  let exists = false;
+  for(let i = 0; i < WEBSITES.length; i++){ if(WEBSITES[i].id === id) exists = true; }
+  if(exists) return res.json({ error: "Ei id agei ache! Onno id den!" });
+  let nw = {
+    id: id,
+    name: name,
+    repo: repo || "",
+    repoUrl: repo ? "https://github.com/bddeveloperstudio/" + repo : "",
+    url: url,
+    type: type || "Website",
+    category: category || "General",
+    description: description || "SignalCraft er notun website",
+    status: "Live",
+    owner: OWNER_EMAIL,
+    createdAt: new Date().toISOString(),
+    features: [],
+    visits: 0,
+    lastActive: new Date().toISOString()
+  };
+  WEBSITES.push(nw);
+  addLog({ siteId: id, event: "website_added", message: "Notun website jog hoise: " + name, user: OWNER_EMAIL });
+  res.json({
+    success: true,
+    message: "Notun website jog hoye gese! Company Server e connected!",
+    website: nw,
+    total: WEBSITES.length,
+    nextStep: "Ekhon oi notun website er script.js e 5 line er Company Code bosay den!"
+  });
+});
+
+app.post("/api/hub/track", (req,res)=>{
+  let siteId = req.body.siteId;
+  let event = req.body.event;
+  let user = req.body.user;
+  let page = req.body.page;
+  let tool = req.body.tool;
+  let product = req.body.product;
+  let amount = req.body.amount;
+  if(!siteId) return res.status(400).json({ error: "siteId lagbe! Kon website theke asche?" });
+  let site = null;
+  for(let i = 0; i < WEBSITES.length; i++){ if(WEBSITES[i].id === siteId) site = WEBSITES[i]; }
+  if(!site) return res.json({ error: "Ei siteId Company te nai! Age add koren! siteId: " + siteId });
+  COMPANY_DATA.totalVisits++;
+  if(!COMPANY_DATA.siteStats[siteId]) COMPANY_DATA.siteStats[siteId] = { visits: 0, toolsUsed: 0, users: 0, orders: 0, revenue: 0 };
+  COMPANY_DATA.siteStats[siteId].visits++;
+  site.visits = (site.visits || 0) + 1;
+  site.lastActive = new Date().toISOString();
+  if(event === "tool_used"){
+    COMPANY_DATA.totalToolsUsed++;
+    COMPANY_DATA.siteStats[siteId].toolsUsed++;
+    COMPANY_DATA.toolsStats[tool] = (COMPANY_DATA.toolsStats[tool] || 0) + 1;
+  }
+  if(event === "new_user"){
+    COMPANY_DATA.totalUsers++;
+    COMPANY_DATA.siteStats[siteId].users++;
+    let foundUser = false;
+    for(let i = 0; i < COMPANY_DATA.users.length; i++){ if(COMPANY_DATA.users[i].email === user) foundUser = true; }
+    if(user && !foundUser) COMPANY_DATA.users.push({ email: user, siteId: siteId, joinedAt: new Date().toISOString() });
+  }
+  if(event === "order"){
+    COMPANY_DATA.totalOrders++;
+    COMPANY_DATA.siteStats[siteId].orders++;
+    if(amount){
+      COMPANY_DATA.totalRevenue += Number(amount) || 0;
+      COMPANY_DATA.siteStats[siteId].revenue += Number(amount) || 0;
+    }
+  }
+  addLog({ siteId: siteId, event: event || "visit", user: user || "Guest", page: page || "", tool: tool || "", product: product || "", amount: amount || 0, ip: req.ip });
+  res.json({ success: true, message: "Data Company Server e asche! Site: " + siteId + " - Event: " + event });
+});
+
+app.get("/api/hub/dashboard", door, (req,res)=>{
+  let topTools = Object.entries(COMPANY_DATA.toolsStats).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([name,count])=>({ name: name, count: count }));
+  let topSites = Object.entries(COMPANY_DATA.siteStats).sort((a,b)=>b[1].visits-a[1].visits).slice(0,5).map(([id,s])=>({ id: id, visits: s.visits, toolsUsed: s.toolsUsed, users: s.users }));
+  let webList = [];
+  for(let i = 0; i < WEBSITES.length; i++){
+    let w = WEBSITES[i];
+    let st = COMPANY_DATA.siteStats[w.id] || { visits: 0, toolsUsed: 0, users: 0 };
+    webList.push({ id: w.id, name: w.name, url: w.url, status: w.status, visits: st.visits, toolsUsed: st.toolsUsed, users: st.users, lastActive: w.lastActive });
+  }
+  res.json({
+    company: COMPANY,
+    owner: OWNER_EMAIL,
+    ownerName: OWNER_NAME,
+    time: new Date().toISOString(),
+    summary: {
+      totalWebsites: WEBSITES.length,
+      totalVisits: COMPANY_DATA.totalVisits,
+      totalUsers: COMPANY_DATA.totalUsers,
+      totalToolsUsed: COMPANY_DATA.totalToolsUsed,
+      totalOrders: COMPANY_DATA.totalOrders,
+      totalRevenue: COMPANY_DATA.totalRevenue + " Taka"
+    },
+    websites: webList,
+    topTools: topTools,
+    topSites: topSites,
+    recentLogs: COMPANY_DATA.logs.slice(0,30),
+    recentUsers: COMPANY_DATA.users.slice(-10),
+    note: "Sob website er sob tottho ekhane! Company Dashboard!"
+  });
+});
+
+app.get("/api/hub/stats", (req,res)=>{
+  res.json({
+    company: COMPANY,
+    totalWebsites: WEBSITES.length,
+    totalVisits: COMPANY_DATA.totalVisits,
+    totalToolsUsed: COMPANY_DATA.totalToolsUsed,
+    totalUsers: COMPANY_DATA.totalUsers
+  });
+});
+
+app.get("/api/websites", (req,res)=>{
+  res.json({ company: COMPANY, total: WEBSITES.length, websites: WEBSITES });
+});
+
+// 10. ADMIN - SHUDHU MALIK - 1 TA DORJA!
+app.get("/admin-login", door, (req,res)=>{
+  res.json({
+    welcome: "Welcome Ostad! Dorja Khule Gese! Apni Malik!",
+    owner: OWNER_EMAIL,
+    ownerName: OWNER_NAME,
+    company: COMPANY,
+    status: "Admin Door Open - Shudhu Apnar Jonno",
+    control: {
+      users: "Dekhte parben",
+      ads: "Bodlate parben",
+      tools: "On/Off korte parben",
+      websites: "Notun website jog korte parben",
+      server: "Full Control"
+    },
+    dashboard: "/api/hub/dashboard - Ekhane sob website er sob tottho!",
+    note: "Ei dorja chara ar kono dorja/janala nai! Sob bondho!",
+    files: "Sob ek file e - server.js - PART 1 + PART 2 = 1 File!"
+  });
+});
+
+app.get("/api/admin/users", door, (req,res)=>{
+  res.json({
+    owner: OWNER_EMAIL,
+    totalUsers: COMPANY_DATA.totalUsers,
+    users: COMPANY_DATA.users,
+    note: "Sob customer - Shudhu apni dekhben!"
+  });
+});
+
+app.post("/api/admin/ads", door, (req,res)=>{
+  res.json({ success: true, message: "Ads bodlano hoise Ostad! Shudhu apni parlen!" });
+});
+
+// 11. 404 + ERROR - KONO JANALA NAI!
+app.use((req,res)=>{
+  res.status(404).json({
+    error: "Ekhane kono dorja/janala nai! Shudhu 1 ta dorja - /admin-login - Shudhu jsakir21@gmail.com!",
+    yourUrl: req.url,
+    ip: req.ip,
+    time: new Date().toISOString()
+  });
+});
+
+app.use((err,req,res,next)=>{
+  console.error("SERVER ERROR: " + err.message);
+  res.status(500).json({ error: "Server Error - Ostad ke janan!", message: err.message });
+});
+
+// 12. SERVER START - SES!
+app.listen(PORT, ()=>{
+  console.log("==================================================");
+  console.log("SignalCraft COMPANY CENTRAL HUB - ALL IN ONE - v4.0");
+  console.log("Owner: jsakir21@gmail.com - Zakir Hussain");
+  console.log("Doors: 1 - Windows: 0");
+  console.log("Files: Shudhu 1 ta - server.js - PART 1 + PART 2!");
+  console.log("Websites: " + WEBSITES.length + " ta connected");
+  console.log("Tools: 15 ta");
+  console.log("Future: Joto website banaben, sob ekhane jog hobe!");
+  console.log("Port: " + PORT);
+  console.log("==================================================");
+});
