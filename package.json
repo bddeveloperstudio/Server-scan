@@ -1,14 +1,10 @@
 {
   "name": "js-eva-ai-server",
   "version": "1.0.0",
-  "description": "JS Eva - AI Server - Music + Voice + Anime Video - Server + AI Jukto",
+  "description": "JS Eva - AI Server - Music + Voice + Anime Video",
   "main": "server.js",
-  "scripts": {
-    "start": "node server.js"
-  },
-  "engines": {
-    "node": "20.x"
-  },
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": "20.x" },
   "dependencies": {
     "express": "^4.19.2",
     "cors": "^2.8.5",
